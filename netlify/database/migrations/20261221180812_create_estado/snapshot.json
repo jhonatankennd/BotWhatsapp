@@ -1,0 +1,53 @@
+{
+  "version": "8",
+  "dialect": "postgres",
+  "id": "1c02771b-100e-4770-838a-ce2c4aa2b4f0",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "ddl": [
+    {
+      "isRlsEnabled": false,
+      "name": "estado",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "chave",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "estado"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "valor",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "estado"
+    },
+    {
+      "columns": [
+        "chave"
+      ],
+      "nameExplicit": false,
+      "name": "estado_pkey",
+      "schema": "public",
+      "table": "estado",
+      "entityType": "pks"
+    }
+  ],
+  "renames": []
+}

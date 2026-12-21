@@ -1,17 +1,18 @@
-import { getStore } from "@netlify/blobs";
-
-export default async (req) => {
-  const store = getStore("telminha");
-  const chave = "conv_telminha";
-
-  if (req.method === "GET") {
-    const v = await store.get(chave, { type: "json" });
-    return Response.json(v || {});
+exports.handler = async (event) => {
+  const loja = {};
+  try {
+    const { getStore } = require("@netlify/blobs");
+    const store = getStore("telminha");
+    if (event.httpMethod === "GET") {
+      const v = await store.get("conv_telminha", { type: "json" });
+      return { statusCode: 200, body: JSON.stringify(v || {}) };
+    }
+    if (event.httpMethod === "POST") {
+      await store.setJSON("conv_telminha", JSON.parse(event.body));
+      return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+    }
+  } catch (e) {
+    return { statusCode: 500, body: "ERRO: " + e.message };
   }
-  if (req.method === "POST") {
-    const body = await req.json();
-    await store.setJSON(chave, body);
-    return Response.json({ ok: true });
-  }
-  return Response.json({ erro: "metodo" }, { status: 405 });
+  return { statusCode: 405, body: "metodo" };
 };

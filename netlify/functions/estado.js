@@ -1,6 +1,7 @@
 exports.handler = async (event) => {
   try {
-    const { getStore } = await import("@netlify/blobs");
+    const b = await import("@netlify/blobs");
+    const getStore = b.getStore || (b.default && b.default.getStore);
     const store = getStore("telminha");
 
     if (event.httpMethod === "GET") {

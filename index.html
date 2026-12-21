@@ -98,6 +98,7 @@
   <button id="hora">mudar hora</button>
   <button id="mem">memória</button>
   <button id="clear">limpar</button>
+  <button id="exp">exportar</button>
   <button id="take" hidden>tirar foto</button>
 </div>
 
@@ -230,6 +231,7 @@ let intimidade = 0;
 let memoria = "";
 let msgs = [];
 const $ = id => document.getElementById(id);
+  $("exp").onclick=()=>{const m={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);m[k]=localStorage.getItem(k);}const b=new Blob([JSON.stringify(m)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="backup_celular.json";a.click();};
 
 function nivel(){
   return intimidade <= 50 ? 1 : intimidade <= 100 ? 2 : intimidade <= 199 ? 3 : 4;

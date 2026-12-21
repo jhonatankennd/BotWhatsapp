@@ -1,5 +1,7 @@
-export default async (req, context) => {
-  const store = context.blobs;
+import { getStore } from "@netlify/blobs";
+
+export default async (req) => {
+  const store = getStore("telminha");
   const chave = "conv_telminha";
 
   if (req.method === "GET") {
@@ -13,5 +15,3 @@ export default async (req, context) => {
   }
   return Response.json({ erro: "metodo" }, { status: 405 });
 };
-
-export const config = { path: "/api/estado" };

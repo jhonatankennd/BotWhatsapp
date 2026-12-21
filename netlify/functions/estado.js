@@ -1,5 +1,3 @@
-import { getStore } from "@netlify/blobs";
-
 const CHAVE = "conv_telminha";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +15,7 @@ function json(obj, status = 200){
 export default async (req) => {
   if (req.method === "OPTIONS") return new Response("", { status: 204, headers: CORS });
 
+  const { getStore } = await import("@netlify/blobs");
   const store = getStore("telminha");
 
   if (req.method === "GET") {

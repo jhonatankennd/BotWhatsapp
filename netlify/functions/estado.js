@@ -1,15 +1,17 @@
-import { db } from "@netlify/db";
+export default async (req, context) => {
+  const store = context.blobs;
+  const chave = "conv_telminha";
 
-export default async (req) => {
-  const { data } = await db.query('select * from estado where chave = $1', ['conv_telminha']);
   if (req.method === "GET") {
-    const row = data?.[0];
-    return Response.json(row?.valor || {});
+    const v = await store.get(chave, { type: "json" });
+    return Response.json(v || {});
   }
   if (req.method === "POST") {
     const body = await req.json();
-    await db.query('insert into estado (chave, valor) values ($1, $2) on conflict (chave) do update set valor = $2', ['conv_telminha', body]);
+    await store.setJSON(chave, body);
     return Response.json({ ok: true });
   }
-  return Response.json({ erro: "método" }, { status: 405 });
+  return Response.json({ erro: "metodo" }, { status: 405 });
 };
+
+export const config = { path: "/api/estado" };

@@ -1,8 +1,8 @@
 exports.handler = async (event) => {
-  const loja = {};
   try {
-    const { getStore } = require("@netlify/blobs");
+    const { getStore } = await import("@netlify/blobs");
     const store = getStore("telminha");
+
     if (event.httpMethod === "GET") {
       const v = await store.get("conv_telminha", { type: "json" });
       return { statusCode: 200, body: JSON.stringify(v || {}) };

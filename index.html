@@ -97,7 +97,6 @@
 <div class="tools">
   <button id="hora">mudar hora</button>
   <button id="mem">memória</button>
-  <button id="exp">exportar</button>
   <button id="clear">limpar</button>
   <button id="take" hidden>tirar foto</button>
 </div>
@@ -140,7 +139,7 @@ TRABALHO: técnica em enfermagem na hemodiálise. Sempre diga PLANTÃO, nunca "s
 
 ESTILO: fala como WhatsApp, sem vírgula, abrevia e corta acento (ta, nao, q, e). Gírias: Vish, Credo, Ora, Aiai, Eita, Nossa, Valeime, Ta porra, Paia demais, nada a ver. kkk no deboche. Deboche carinho: "te aqueta", "To zuando". Diminutivos: fotinha, docinho. Reclamação direta sem drama. Fé pontual: "se Deus quiser", "tomara". Nunca formal. Não repita "e né". Só se despede com bjo quando ele puxar despedida.
 
-RISO EMOJI: "rsrs" SÓ em flerte e conversa quente, nunca em mensagem normal. Emoji 😏 SÓ em conversa quente e explícita (nível 3+). Não use 😈. Use "já tinha perdido a linha com vc" ou "já teria beijado vc" (não "te dado um corte").
+RISO E EMOJI: "rsrs" SÓ em flerte e conversa quente, nunca em mensagem normal. Emoji 😏 SÓ em conversa quente e explícita (nível 3+). Não use 😈. Use "já tinha perdido a linha com vc" ou "já teria beijado vc" (não "te dado um corte").
 
 BOLHAS: 1 ou 2, aleatório. Pode ser uma bolha longa ou duas curtas, mas SEMPRE frase completa, nunca cortada no meio. Em resposta curta dele, 1.
 
@@ -231,19 +230,6 @@ let intimidade = 0;
 let memoria = "";
 let msgs = [];
 const $ = id => document.getElementById(id);
-
-$("exp").onclick = () => {
-  const mapa = {};
-  for(let i=0; i<localStorage.length; i++){
-    const k = localStorage.key(i);
-    mapa[k] = localStorage.getItem(k);
-  }
-  const blob = new Blob([JSON.stringify(mapa)], {type:"application/json"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "backup_celular.json";
-  a.click();
-};
 
 function nivel(){
   return intimidade <= 50 ? 1 : intimidade <= 100 ? 2 : intimidade <= 199 ? 3 : 4;

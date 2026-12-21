@@ -109,6 +109,8 @@ const JANELA = 15;
 const RESUME_A_CADA = 20;
 const FETICHE_GATILHO = 10;
 const FETICHE_ESPERA = 5;
+const SYNC_URL = "/.netlify/functions/estado";
+const SYNC_CHAVES = ["zap_telminha","zap_telminha_int","zap_telminha_mem","zap_telminha_hora","zap_telminha_q","zap_telminha_eng","zap_telminha_engid","zap_telminha_ativo","zap_telminha_espera","zap_telminha_fila","zap_telminha_feitos","zap_telminha_iniciou","zap_telminha_iniciou4","zap_telminha_bd","zap_telminha_last","zap_telminha_memcnt"];
 
 const FETICHES = {
   1: "ser tocada dentro do cinema (calcinha de lado, ele te dedando no escuro)",
@@ -196,22 +198,36 @@ function faseAgora(t){
   return FASES[0];
 }
 
-// importa o backup uma vez
-if (!localStorage.getItem("zap_imp1")) {
+async function sync(){
   try {
-    const x = new XMLHttpRequest();
-    x.open("GET", "backup_telminha.json", false);
-    x.send();
-    if (x.status < 400) {
-      const b = JSON.parse(x.responseText);
-      Object.keys(b).forEach(k => localStorage.setItem(k, b[k]));
-      localStorage.setItem("zap_imp1", "1");
-    }
-  } catch (e) {}
+    const mapa = {};
+    SYNC_CHAVES.forEach(k => { const v = localStorage.getItem(k); if(v !== null) mapa[k] = v; });
+    await fetch(SYNC_URL, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(mapa) });
+  } catch(e) {}
 }
 
-let intimidade = localStorage.getItem("zap_telminha_int") ? parseInt(localStorage.getItem("zap_telminha_int"),10) : 0;
-let memoria = localStorage.getItem("zap_telminha_mem") || "";
+async function puxar(){
+  try {
+    const r = await fetch(SYNC_URL);
+    if (!r.ok) return false;
+    const dados = await r.json();
+    const ks = Object.keys(dados || {});
+    if (!ks.length) return false;
+    ks.forEach(k => localStorage.setItem(k, dados[k]));
+    return true;
+  } catch(e) { return false; }
+}
+
+(async () => {
+  const veio = await puxar();
+  if (!veio && localStorage.getItem("zap_telminha")) {
+    await sync();
+  }
+  iniciar();
+})();
+
+let intimidade = 0;
+let memoria = "";
 let msgs = [];
 const $ = id => document.getElementById(id);
 
@@ -234,23 +250,32 @@ function atualizaMeter(){
   $("meter").textContent = "Msgs: "+intimidade+" · Nível "+n+" ("+nomeNivel(n)+") · Fetiche: "+f;
 }
 
-const saved = JSON.parse(localStorage.getItem("zap_telminha") || "[]");
-if (saved.length) { msgs = saved; saved.forEach(m => addBubble(m.t, m.out, m.time, false, m.foto)); }
-else {
-  const base = [
-    ["oii boa noite", true],
-    ["tu é o novato da hemodialise ne kkk", false],
-    ["como foi o primeiro dia", false],
-    ["bem cansativo viu fique perdido que só kkk", true]
-  ];
-  let h = 36;
-  base.forEach(([t,out])=>{ const tm = "09:"+String(h++).padStart(2,"0"); msgs.push({t,out,time:tm}); addBubble(t,out,tm); });
-  save();
-}
-const av = localStorage.getItem("zap_telminha_foto");
-if (av) { $("avatar").style.backgroundImage = `url(${av})`; $("avatar").textContent=""; $("take").hidden=false; }
+function iniciar(){
+  intimidade = localStorage.getItem("zap_telminha_int") ? parseInt(localStorage.getItem("zap_telminha_int"),10) : 0;
+  memoria = localStorage.getItem("zap_telminha_mem") || "";
 
-function save(){ localStorage.setItem("zap_telminha", JSON.stringify(msgs)); localStorage.setItem("zap_telminha_int", String(intimidade)); localStorage.setItem("zap_telminha_mem", memoria); atualizaMeter(); }
+  const saved = JSON.parse(localStorage.getItem("zap_telminha") || "[]");
+  if (saved.length) { msgs = saved; saved.forEach(m => addBubble(m.t, m.out, m.time, false, m.foto)); }
+  else {
+    const base = [
+      ["oii boa noite", true],
+      ["tu é o novato da hemodialise ne kkk", false],
+      ["como foi o primeiro dia", false],
+      ["bem cansativo viu fique perdido que só kkk", true]
+    ];
+    let h = 36;
+    base.forEach(([t,out])=>{ const tm = "09:"+String(h++).padStart(2,"0"); msgs.push({t,out,time:tm}); addBubble(t,out,tm); });
+    save();
+  }
+  const av = localStorage.getItem("zap_telminha_foto");
+  if (av) { $("avatar").style.backgroundImage = `url(${av})`; $("avatar").textContent=""; $("take").hidden=false; }
+
+  tickClock();
+  atualizaMeter();
+  scrollFim();
+}
+
+function save(){ localStorage.setItem("zap_telminha", JSON.stringify(msgs)); localStorage.setItem("zap_telminha_int", String(intimidade)); localStorage.setItem("zap_telminha_mem", memoria); atualizaMeter(); sync(); }
 function time(){ return String(new Date().getHours()).padStart(2,"0")+":"+String(new Date().getMinutes()).padStart(2,"0"); }
 function horaCena(){ return localStorage.getItem("zap_telminha_hora") || time(); }
 function setHora(t){
@@ -262,6 +287,7 @@ function setHora(t){
     localStorage.setItem("zap_telminha_espera", String(FETICHE_ESPERA));
   }
   atualizaMeter();
+  sync();
 }
 function tickClock(){ $("clock").textContent = horaCena(); }
 
@@ -311,7 +337,6 @@ $("inp").addEventListener("blur", ()=>{ setTimeout(ajusta, 150); });
 
 function sobe(n){ intimidade = Math.min(999, intimidade + n); save(); }
 
-// ---- fila de fetiches ----
 function getFila(){ try { return JSON.parse(localStorage.getItem("zap_telminha_fila") || "[]"); } catch(e){ return []; } }
 function setFila(a){ localStorage.setItem("zap_telminha_fila", JSON.stringify(a)); }
 function shuffle(a){ const b=a.slice(); for(let i=b.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]]; } return b; }
@@ -538,10 +563,9 @@ $("meter").onclick=()=>{
   const c = prompt("Ajustar contador (intimidade):", String(intimidade));
   if(c!==null && !isNaN(c)){ intimidade=parseInt(c,10); save(); }
 };
-$("meter").ondblclick=()=>{ if(confirm("Concluir fetiche agora?")){ concluirFetiche(); atualizaMeter(); } };
+$("meter").ondblclick=()=>{ if(confirm("Concluir fetiche agora?")){ concluirFetiche(); atualizaMeter(); sync(); } };
 
-setInterval(tickClock, 1000); tickClock();
-atualizaMeter();
+setInterval(tickClock, 1000);
 
 // avatar / ajuste
 let img="", natW=0, natH=0, tx=0, ty=0, sc=1, dragging=false, sx=0, sy=0, stx=0, sty=0;

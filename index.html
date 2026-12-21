@@ -13,7 +13,6 @@
   @media (max-width:480px){
     body { background:var(--bg); justify-content:flex-start; gap:0; display:block; }
     .phone { position:fixed; top:0; left:0; right:0; bottom:0; width:100%; height:auto; border-radius:0; }
-    .phone.teclado { bottom:auto; height:var(--vh, 100%); }
   }
   .statusbar { background:var(--kgreen); color:#fff; font-size:12px; padding:6px 14px; display:flex; justify-content:space-between; align-items:center; flex:none; }
   .statusbar .ic { display:flex; gap:6px; align-items:center; }
@@ -98,20 +97,17 @@
   <button id="hora">mudar hora</button>
   <button id="mem">memória</button>
   <button id="clear">limpar</button>
-  <button id="exp">exportar</button>
   <button id="take" hidden>tirar foto</button>
 </div>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-<script>
+const sb = createClient("https://gaqnoelvtxgxfftcwwm.supabase.co", "sb_publishable_vloU-mDhYUnW-Pt4Qjr7HA_5_CwNxJT");
 const API_KEY = "VENICE_ADMIN_KEY_-VSRYtR3UwqUK2gt4nWE8gFM03bM8gKkU9b8PrJLFi";
 const MODEL = "deepseek-v4.1-flash";
-const FOTOS = ["fotos/1.jpg","fotos/2.jpg","fotos/3.jpg","fotos/4.jpg","fotos/5.jpg","fotos/6.jpg","fotos/7.jpg","fotos/8.jpg"];
 const JANELA = 15;
-const RESUME_A_CADA = 20;
 const FETICHE_GATILHO = 10;
 const FETICHE_ESPERA = 5;
-const SYNC_URL = "/.netlify/functions/estado";
-const SYNC_CHAVES = ["zap_telminha","zap_telminha_int","zap_telminha_mem","zap_telminha_hora","zap_telminha_q","zap_telminha_eng","zap_telminha_engid","zap_telminha_ativo","zap_telminha_espera","zap_telminha_fila","zap_telminha_feitos","zap_telminha_iniciou","zap_telminha_iniciou4","zap_telminha_bd","zap_telminha_last","zap_telminha_memcnt"];
 
 const FETICHES = {
   1: "ser tocada dentro do cinema (calcinha de lado, ele te dedando no escuro)",
@@ -140,7 +136,7 @@ TRABALHO: técnica em enfermagem na hemodiálise. Sempre diga PLANTÃO, nunca "s
 
 ESTILO: fala como WhatsApp, sem vírgula, abrevia e corta acento (ta, nao, q, e). Gírias: Vish, Credo, Ora, Aiai, Eita, Nossa, Valeime, Ta porra, Paia demais, nada a ver. kkk no deboche. Deboche carinho: "te aqueta", "To zuando". Diminutivos: fotinha, docinho. Reclamação direta sem drama. Fé pontual: "se Deus quiser", "tomara". Nunca formal. Não repita "e né". Só se despede com bjo quando ele puxar despedida.
 
-RISO E EMOJI: "rsrs" SÓ em flerte e conversa quente, nunca em mensagem normal. Emoji 😏 SÓ em conversa quente e explícita (nível 3+). Não use 😈. Use "já tinha perdido a linha com vc" ou "já teria beijado vc" (não "te dado um corte").
+RISO EMOJI: "rsrs" SÓ em flerte e conversa quente, nunca em mensagem normal. Emoji 😏 SÓ em conversa quente e explícita (nível 3+). Não use 😈. Use "já tinha perdido a linha com vc" ou "já teria beijado vc" (não "te dado um corte").
 
 BOLHAS: 1 ou 2, aleatório. Pode ser uma bolha longa ou duas curtas, mas SEMPRE frase completa, nunca cortada no meio. Em resposta curta dele, 1.
 
@@ -193,425 +189,154 @@ const FASES = [
 ];
 
 function minutos(t){ const [h,m]=t.split(":").map(Number); return h*60+m; }
-function faseAgora(t){
-  const x = minutos(t);
-  for(const f of FASES){ if(x>=minutos(f.ini) && x<=minutos(f.fim)) return f; }
-  return FASES[0];
-}
+function faseAgora(t){ const x=minutos(t); for(const f of FASES){ if(x>=minutos(f.ini)&&x<=minutos(f.fim)) return f; } return FASES[0]; }
 
-async function sync(){
-  try {
-    const mapa = {};
-    SYNC_CHAVES.forEach(k => { const v = localStorage.getItem(k); if(v !== null) mapa[k] = v; });
-    await fetch(SYNC_URL, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(mapa) });
-  } catch(e) {}
-}
-
-async function puxar(){
-  try {
-    const r = await fetch(SYNC_URL);
-    if (!r.ok) return false;
-    const dados = await r.json();
-    const ks = Object.keys(dados || {});
-    if (!ks.length) return false;
-    const localN = (JSON.parse(localStorage.getItem("zap_telminha")||"[]")).length;
-    const servN = (JSON.parse(dados["zap_telminha"]||"[]")).length;
-    if (localN > servN) return false;
-    ks.forEach(k => localStorage.setItem(k, dados[k]));
-    return true;
-  } catch(e) { return false; }
-}
-
-(async () => {
-  const veio = await puxar();
-  if (!veio && localStorage.getItem("zap_telminha")) {
-    await sync();
-  }
-  iniciar();
-})();
-
-let intimidade = 0;
-let memoria = "";
-let msgs = [];
+let intimidade = 0, memoria = "", feticheAtual = null;
 const $ = id => document.getElementById(id);
-  $("exp").onclick=()=>{const m={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);m[k]=localStorage.getItem(k);}const b=new Blob([JSON.stringify(m)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="backup_celular.json";a.click();};
+let cfg = {};
 
-function nivel(){
-  return intimidade <= 50 ? 1 : intimidade <= 100 ? 2 : intimidade <= 199 ? 3 : 4;
+async function carregaCfg(){ const { data } = await sb.from("config").select("*").eq("id",1).maybeSingle(); if (data) cfg = data; }
+async function salvaCfg(){
+  await sb.from("config").upsert({ id:1, intimidade:cfg.intimidade||0, memoria:cfg.memoria||"", quentes:cfg.quentes||0, eng:cfg.eng||"0", ativo:cfg.ativo||"0", espera:cfg.espera||0, fila:cfg.fila||"", hora:cfg.hora||"", last:cfg.last||null });
 }
-function nomeNivel(n){
-  return n===1 ? "0-50" : n===2 ? "51-100" : n===3 ? "101-199" : "200+";
+async function carregaMsgs(q){
+  const { data } = await sb.from("conversa").select("id,papel,texto,foto,hora").order("id",{ascending:false}).limit(q||200);
+  return (data||[]).reverse();
 }
+function nivel(){ return intimidade<=50?1:intimidade<=100?2:intimidade<=199?3:4; }
+function nomeNivel(n){ return n===1?"0-50":n===2?"51-100":n===3?"101-199":"200+"; }
 function atualizaMeter(){
-  const n = nivel();
-  let f = "—";
-  if (n >= 3){
-    if (localStorage.getItem("zap_telminha_ativo") === "1") f = "ATIVO";
-    else if (localStorage.getItem("zap_telminha_eng") === "1") f = "engatilhado";
-    else f = "faltam "+(FETICHE_GATILHO - nQuentes());
-  } else {
-    f = "não ativo";
-  }
-  $("meter").textContent = "Msgs: "+intimidade+" · Nível "+n+" ("+nomeNivel(n)+") · Fetiche: "+f;
+  const n=nivel(); let f="—";
+  if (n>=3){ if (cfg.ativo==="1") f="ATIVO"; else if (cfg.eng==="1") f="engatilhado"; else f="faltam "+(FETICHE_GATILHO-(cfg.quentes||0)); } else f="não ativo";
+  $("meter").textContent="Msgs: "+intimidade+" · Nível "+n+" ("+nomeNivel(n)+") · Fetiche: "+f;
 }
-
-function iniciar(){
-  intimidade = localStorage.getItem("zap_telminha_int") ? parseInt(localStorage.getItem("zap_telminha_int"),10) : 0;
-  memoria = localStorage.getItem("zap_telminha_mem") || "";
-
-  const saved = JSON.parse(localStorage.getItem("zap_telminha") || "[]");
-  if (saved.length) { msgs = saved; saved.forEach(m => addBubble(m.t, m.out, m.time, false, m.foto)); }
-  else {
-    const base = [
-      ["oii boa noite", true],
-      ["tu é o novato da hemodialise ne kkk", false],
-      ["como foi o primeiro dia", false],
-      ["bem cansativo viu fique perdido que só kkk", true]
-    ];
-    let h = 36;
-    base.forEach(([t,out])=>{ const tm = "09:"+String(h++).padStart(2,"0"); msgs.push({t,out,time:tm}); addBubble(t,out,tm); });
-    save();
-  }
-  const av = localStorage.getItem("zap_telminha_foto");
-  if (av) { $("avatar").style.backgroundImage = `url(${av})`; $("avatar").textContent=""; $("take").hidden=false; }
-
-  tickClock();
-  atualizaMeter();
-  scrollFim();
-}
-
-function save(){ localStorage.setItem("zap_telminha", JSON.stringify(msgs)); localStorage.setItem("zap_telminha_int", String(intimidade)); localStorage.setItem("zap_telminha_mem", memoria); atualizaMeter(); sync(); }
 function time(){ return String(new Date().getHours()).padStart(2,"0")+":"+String(new Date().getMinutes()).padStart(2,"0"); }
-function horaCena(){ return localStorage.getItem("zap_telminha_hora") || time(); }
-function setHora(t){
-  localStorage.setItem("zap_telminha_hora", t);
-  $("clock").textContent = t;
-  if (localStorage.getItem("zap_telminha_eng") === "1"){
-    localStorage.setItem("zap_telminha_eng", "0");
-    localStorage.setItem("zap_telminha_ativo", "1");
-    localStorage.setItem("zap_telminha_espera", String(FETICHE_ESPERA));
-  }
-  atualizaMeter();
-  sync();
-}
-function tickClock(){ $("clock").textContent = horaCena(); }
-
+function horaCena(){ return cfg.hora || time(); }
+function setHora(t){ cfg.hora=t; $("clock").textContent=t; salvaCfg(); atualizaMeter(); }
+function tickClock(){ $("clock").textContent=horaCena(); }
 function scrollFim(){ $("msgs").scrollTop=$("msgs").scrollHeight; }
-function addBubble(t, out, tm, scroll=true, foto){
-  const row=document.createElement("div"); row.className="row "+(out?"out":"in");
+
+function addBubble(t,out,tm,scroll=true,foto,id){
+  const row=document.createElement("div"); row.className="row "+(out?"out":"in"); if(id) row.dataset.id=id;
   const b=document.createElement("div"); b.className="bub";
-  if(foto){
-    b.classList.add("foto");
-    const im=document.createElement("img"); im.src=t; im.alt="foto";
-    im.onclick=()=>window.open(t,"_blank");
-    b.appendChild(im);
-  } else {
-    b.textContent=t;
-  }
-  const f=document.createElement("div"); f.className="foot";
-  f.innerHTML=tm+(out?' <span class="tick">✓✓</span>':"");
-  b.appendChild(f); row.appendChild(b); $("msgs").appendChild(row);
-  if(scroll) scrollFim();
+  if(foto){ b.classList.add("foto"); const im=document.createElement("img"); im.src=t; im.onclick=()=>window.open(t,"_blank"); b.appendChild(im); }
+  else b.textContent=t;
+  const f=document.createElement("div"); f.className="foot"; f.innerHTML=tm+(out?' <span class="tick">✓✓</span>':""); b.appendChild(f);
+  row.appendChild(b); $("msgs").appendChild(row); if(scroll) scrollFim();
 }
 function showTyping(on){
-  $("status").textContent = on ? "digitando..." : "online";
+  $("status").textContent=on?"digitando...":"online";
   const old=$("typing"); if(old) old.remove();
   if(on){ const d=document.createElement("div"); d.className="typing"; d.id="typing"; d.innerHTML="<i></i><i></i><i></i>"; $("msgs").appendChild(d); scrollFim(); }
 }
-function pick(t){ msgs.push({t,out:true,time:horaCena()}); addBubble(t,true,horaCena()); save(); }
+async function insere(papel,texto,foto){
+  const tm=horaCena();
+  const { data } = await sb.from("conversa").insert({ papel, texto:texto||null, foto:foto||null, hora:tm }).select("id").single();
+  addBubble(texto, papel==="ele", tm, true, foto, data?data.id:null);
+  return data?data.id:null;
+}
 
-const phoneEl = $("phone");
-function ajusta(){
-  const vv = window.visualViewport; if(!vv) return;
-  const kb = window.innerHeight - vv.height;
-  if(kb > 120){
-    document.documentElement.style.setProperty("--vh", vv.height + "px");
-    phoneEl.style.transform = "translateY(" + vv.offsetTop + "px)";
-    phoneEl.classList.add("teclado"); setTimeout(scrollFim, 60);
-  } else {
-    phoneEl.classList.remove("teclado"); phoneEl.style.transform = "";
-    document.documentElement.style.removeProperty("--vh");
+function sorteiaFetiches(){ return [...F_LEVES.slice().sort(()=>Math.random()-.5).slice(0,3), ...F_SEXO.slice().sort(()=>Math.random()-.5)].join(","); }
+async function verificaFetiche(){
+  const n=nivel(); if (n<3){ cfg.eng="0"; cfg.ativo="0"; return; }
+  if (cfg.eng==="1"||cfg.ativo==="1") return;
+  if ((cfg.quentes||0)<FETICHE_GATILHO) return;
+  cfg.eng="1"; if (!cfg.fila) cfg.fila=sorteiaFetiches(); await salvaCfg();
+}
+function feticheAtivo(){ if (cfg.ativo!=="1"||!cfg.fila) return null; feticheAtual=parseInt(cfg.fila.split(",")[0]); return FETICHES[feticheAtual]; }
+function hudFetiche(){
+  const f=feticheAtivo(); if(!f) return "";
+  const camada=Math.min(cfg.espera||0,FETICHE_ESPERA);
+  if (camada<FETICHE_ESPERA) return `\n\n[FETICHE ATIVO: ${f}. Ainda em camada ${camada}/${FETICHE_ESPERA}: solte a ideia aos poucos, primeiro só o cenário base, sem entregar o ato.]`;
+  return `\n\n[FETICHE ATIVO: ${f}. Já pode levar ao explícito sem entregar tudo de uma vez.]`;
+}
+async function avancaFetiche(){
+  if (cfg.ativo!=="1") return;
+  cfg.espera=(cfg.espera||0)+1;
+  if (cfg.espera>=FETICHE_ESPERA+3){ cfg.fila=(cfg.fila||"").split(",").slice(1).join(","); cfg.ativo="0"; cfg.espera=0; cfg.quentes=0; feticheAtual=null; }
+  await salvaCfg(); atualizaMeter();
+}
+
+async function enviar(){
+  const texto=$("inp").value.trim(); if(!texto) return;
+  $("inp").value=""; $("err").textContent="";
+  await insere("ele",texto,null); await gera();
+}
+function separar(txt){
+  let partes=txt.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  if (partes.length===1&&partes[0].includes(" | ")) partes=partes[0].split(" | ").map(s=>s.trim()).filter(Boolean);
+  if (partes.length===1&&partes[0].length>170){
+    const fr=partes[0].match(/[^.!?]+[.!?]?/g)||[partes[0]]; partes=[]; let buf="";
+    for(const f of fr){ if((buf+f).length>150){ if(buf.trim()) partes.push(buf.trim()); buf=f; } else buf+=f; }
+    if(buf.trim()) partes.push(buf.trim());
   }
+  return partes.slice(0,2);
 }
-if(window.visualViewport){
-  window.visualViewport.addEventListener("resize", ajusta);
-  window.visualViewport.addEventListener("scroll", ajusta);
-}
-$("inp").addEventListener("focus", ()=>{ setTimeout(ajusta, 100); setTimeout(scrollFim, 300); });
-$("inp").addEventListener("blur", ()=>{ setTimeout(ajusta, 150); });
-
-function sobe(n){ intimidade = Math.min(999, intimidade + n); save(); }
-
-function getFila(){ try { return JSON.parse(localStorage.getItem("zap_telminha_fila") || "[]"); } catch(e){ return []; } }
-function setFila(a){ localStorage.setItem("zap_telminha_fila", JSON.stringify(a)); }
-function shuffle(a){ const b=a.slice(); for(let i=b.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]]; } return b; }
-function feitos(){ try { return JSON.parse(localStorage.getItem("zap_telminha_feitos") || "[]"); } catch(e){ return []; } }
-function addFeito(n){ const f=feitos(); f.push(n); localStorage.setItem("zap_telminha_feitos", JSON.stringify(f)); }
-
-function nQuentes(){ return parseInt(localStorage.getItem("zap_telminha_q")||"0",10); }
-function setQuentes(n){ localStorage.setItem("zap_telminha_q", String(n)); }
-
-function sincronizaFila(){
-  const n = nivel();
-  let fila = getFila();
-  if (n < 3) return;
-  if (n === 3 && localStorage.getItem("zap_telminha_iniciou") !== "1"){
-    const ids = F_LEVES.filter(x=>!feitos().includes(x));
-    fila = shuffle(ids);
-    localStorage.setItem("zap_telminha_iniciou", "1");
-    setFila(fila);
-  }
-  if (n >= 4 && localStorage.getItem("zap_telminha_iniciou4") !== "1"){
-    const pend = [...F_LEVES, ...F_SEXO].filter(x=>!feitos().includes(x));
-    setFila(shuffle(pend));
-    localStorage.setItem("zap_telminha_iniciou4", "1");
-  }
-}
-
-function proximoFetiche(){
-  sincronizaFila();
-  if (nivel() < 3) return null;
-  let fila = getFila();
-  if (fila.length === 0){
-    if (nivel() >= 4){ setFila(shuffle([1,2,3,4,5,6])); fila = getFila(); }
-    else return null;
-  }
-  const id = fila[0];
-  if (nivel() < (id <= 3 ? 3 : 4)) return null;
-  return id;
-}
-
-function engatilha(){
-  const id = proximoFetiche();
-  if (!id) return;
-  localStorage.setItem("zap_telminha_eng", "1");
-  localStorage.setItem("zap_telminha_engid", String(id));
-  setQuentes(0);
-}
-
-function checaFetiche(flertou){
-  if (localStorage.getItem("zap_telminha_ativo") === "1"){
-    const esp = parseInt(localStorage.getItem("zap_telminha_espera")||"0",10);
-    if (esp > 0) localStorage.setItem("zap_telminha_espera", String(esp-1));
-    atualizaMeter();
-    return;
-  }
-  if (localStorage.getItem("zap_telminha_eng") === "1"){ atualizaMeter(); return; }
-  if (!flertou || nivel() < 3){ atualizaMeter(); return; }
-  const q = nQuentes()+1;
-  setQuentes(q);
-  if (q >= FETICHE_GATILHO) engatilha();
-  atualizaMeter();
-}
-
-function concluirFetiche(){
-  const id = localStorage.getItem("zap_telminha_engid");
-  if (id) addFeito(parseInt(id,10));
-  let fila = getFila();
-  if (fila.length) fila.shift();
-  setFila(fila);
-  localStorage.setItem("zap_telminha_ativo","0");
-  localStorage.setItem("zap_telminha_eng","0");
-  localStorage.removeItem("zap_telminha_engid");
-  setQuentes(0);
-}
-
-function ehFoto(txt){
-  const s = txt.toLowerCase().trim();
-  if (/foto|fotinha|selfie|mandar foto|mostra.*foto/.test(s)) return true;
-  if (s.length <= 25 && /deixa eu ver|quero ver|cad[eê]|mostra|manda uma/.test(s)) return true;
-  return false;
-}
-function ehBomDia(txt){ return /^\s*bom dia/i.test(txt); }
-const QUENTES = /flerte|beij|pega|safad|gostos|quero te|vem me|delicia|tesão|tesao|molhad|sentar|transa|fod|puta|vadia|carinh|saudade|sonhei|pens(ei)? em vc|te vi|bonita|linda|cheirosa|sua boca|seu corpo|cama|rapidinha|de ladinho|leitinho|chup|pau|calcinha|sutiã|sutia|seios|peito/i;
-function ehFlerte(txt){ return QUENTES.test(txt); }
-
-function fotoAleatoria(){ return FOTOS[Math.floor(Math.random()*FOTOS.length)]; }
-async function enviarFoto(){
-  const src = fotoAleatoria(); const tm = horaCena();
-  msgs.push({t:src,out:false,time:tm,foto:true});
-  addBubble(src,false,tm,true,true); save();
-}
-
-function resumirMemoria(force){
-  if(msgs.length <= JANELA && !force) return;
-  const corte = msgs.slice(0, Math.max(0, msgs.length - JANELA));
-  if(corte.length < 8) return;
-  const linhas = corte.filter(m=>!m.foto).map(m=>(m.out?"Ele: ":"Ela: ")+m.t).join(" | ");
-  memoria = (memoria ? memoria+" " : "") + "[trecho antigo] " + linhas.slice(-700);
-  msgs = msgs.slice(-JANELA);
-  save();
-}
-
-async function send(){
-  const v=$("inp").value.trim(); if(!v) return;
-  $("inp").value=""; pick(v);
-  localStorage.setItem("zap_telminha_last", String(Date.now()));
-
-  const flertou = ehFlerte(v);
-  if (flertou) sobe(5);
-  else sobe(1);
-
-  const pediuFoto = ehFoto(v);
-  const bomDia = ehBomDia(v);
-  if (bomDia) sobe(2);
-
-  const contadorMem = (parseInt(localStorage.getItem("zap_telminha_memcnt")||"0",10)+1);
-  localStorage.setItem("zap_telminha_memcnt", String(contadorMem));
-  if (contadorMem >= RESUME_A_CADA || msgs.length > JANELA){
-    localStorage.setItem("zap_telminha_memcnt", "0");
-    resumirMemoria(true);
-  }
-
-  checaFetiche(flertou);
-
-  const hora = horaCena();
-  const fase = faseAgora(hora);
+async function gera(){
   showTyping(true);
-
-  let mandaFoto = false;
-  if (pediuFoto) mandaFoto = intimidade >= 51;
-  if (bomDia && intimidade >= 200){
-    const bd = (parseInt(localStorage.getItem("zap_telminha_bd")||"0",10)+1)%10;
-    localStorage.setItem("zap_telminha_bd", String(bd));
-    if (bd < 3) mandaFoto = true;
-  }
-
-  const ativo = localStorage.getItem("zap_telminha_ativo") === "1";
-  const eng = localStorage.getItem("zap_telminha_eng") === "1";
-  const espera = parseInt(localStorage.getItem("zap_telminha_espera")||"0",10);
-  const engid = localStorage.getItem("zap_telminha_engid");
-
-  let extra = "\n\n[Hora: "+hora+" — janela: "+fase.janela.toUpperCase()+" ("+fase.cena+"). A hora manda: encaixe tudo nela e não cite algo que não coincide.]";
-  extra += "\n[Contador: "+intimidade+" · Nível "+nivel()+" ("+nomeNivel(nivel())+"). Siga o nível, sem pular.]";
-  if (memoria) extra += "\n[O que já rolou entre vocês: "+memoria+"]";
-  if (flertou) extra += "\n[Ele puxou assunto quente. Devolve no tom do nível, um degrau abaixo. Se ceder, não volte atrás.]";
-  else extra += "\n[Ele NÃO puxou assunto quente. Converse normal (rotina, filho, marido, plantão, banalidade). Não reabra putaria sozinha, salvo fetiche ativo.]";
-  extra += "\n[BOLHAS: 1 ou 2, aleatório, sempre frase completa. Não repita bordão nem estrutura.]";
-  extra += "\n[Mantenha a cena coerente sem empilhar estados.]";
-  if (nivel() >= 3) extra += "\n[Nível 3+: ADORA a conversa erótica por mensagem. Descreva e reaja — não empurre tudo pra 'na hora'.]";
-  if (nivel() >= 4) extra += "\n[Sexo só no nível 4.]";
-
-  if (eng){
-    extra += "\n[FETICHE ENGATILHADO ("+FETICHES[engid]+") — ainda NÃO está ativo. Não toque no assunto do fetiche; só ativa quando ele mudar o horário.]";
-  }
-  if (ativo){
-    if (espera > 0){
-      extra += "\n[FETICHE ATIVO ("+FETICHES[engid]+") — faltam "+espera+" mensagens dele em tom normal. Ainda NÃO solte o fetiche, converse normal.]";
-    } else {
-      extra += "\n[FETICHE ATIVO ("+FETICHES[engid]+") — agora comece a soltar em CAMADAS, sem entregar a cena pronta: cenário base primeiro, ato depois, explícito só no fim. Siga o padrão do exemplo do cinema. VOCÊ puxa o assunto e conduz até concluir, mesmo que ele fale de outra coisa. Tem liberdade pra mudar rotina/meios. Quando a cena chegar no fim do fetiche, conclua.]";
-    }
-  }
-
-  if (pediuFoto) {
-    extra += mandaFoto
-      ? "\n[Pediu foto e libera. MANDE: diga em 1 linha que tirou. A imagem aparece sozinha.]"
-      : "\n[Pediu foto, nível baixo. Recuse com desculpa natural, sem foto.]";
-  } else if (bomDia && mandaFoto) {
-    extra += "\n[Bom dia + nível 4: responda curto safadinho e diga que mandou foto de como acordou.]";
-  }
-  if (fase.janela === "risco") extra += "\n[Janela de RISCO: retraída, fala baixo, sem cortar assunto.]";
-  else extra += "\n[Janela LIVRE: aberta, flerta, indireta, aprofunda.]";
-
-  const atraso = 5000 + Math.random()*5000;
-
-  try {
-    const body = {
-      model: MODEL,
-      messages: [
-        { role:"system", content: SYSTEM + extra },
-        ...msgs.slice(-JANELA).map(m=>({role:m.out?"user":"assistant", content:m.foto?"[foto]":m.t}))
-      ],
-      max_tokens: 400
-    };
-    const r = await fetch("https://api.venice.ai/api/v1/chat/completions", {
-      method:"POST",
-      headers:{ "Content-Type":"application/json", "Authorization":"Bearer "+API_KEY },
-      body: JSON.stringify(body)
-    });
-    if(!r.ok){
-      const info = r.status===401 ? "chave inválida" : r.status===429 ? "limite da API, espera um pouco" : "falha "+r.status;
-      throw new Error(info);
-    }
-    const j = await r.json();
-    const txt = j.choices?.[0]?.message?.content?.trim() || ".";
-    const parts = txt.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,2);
-    if(parts.length===0) parts.push("...");
-    showTyping(false);
-    setTimeout(()=>{
-      let acc = 0;
-      parts.forEach((p,i)=>{
-        const esperaMs = i===0 ? 0 : 500 + Math.random()*900;
-        acc += esperaMs;
-        setTimeout(()=>{
-          msgs.push({t:p,out:false,time:horaCena()});
-          addBubble(p,false,horaCena()); save();
-          if(i===parts.length-1 && mandaFoto) setTimeout(enviarFoto, 1200);
-        }, acc);
-      });
-    }, atraso);
-    $("err").textContent="";
-  } catch(e){
-    showTyping(false); $("err").textContent = "Erro: "+e.message;
-  }
+  try{
+    const fase=faseAgora(horaCena()); const n=nivel();
+    const hist=await carregaMsgs(JANELA);
+    const messages=[{ role:"system", content: SYSTEM+`\n\n[HORA: ${horaCena()} · ${fase.janela} — ${fase.cena}. NÍVEL ${n}.]`+(memoria?`\n[MEMÓRIA: ${memoria}]`:"")+hudFetiche() }];
+    hist.forEach(m=>messages.push({ role:m.papel==="ele"?"user":"assistant", content:m.texto||"(foto)" }));
+    const r=await fetch("https://api.venice.ai/api/v1/chat/completions",{ method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+API_KEY }, body:JSON.stringify({ model:MODEL, messages, temperature:0.9 }) });
+    const j=await r.json(); let txt=(j.choices?.[0]?.message?.content||"").trim(); if(!txt) throw new Error("vazio");
+    const partes=separar(txt); $("status").textContent="online";
+    for(let i=0;i<partes.length;i++){ await new Promise(res=>setTimeout(res,i===0?400:900)); showTyping(false); await insere("ela",partes[i],null); if(i<partes.length-1) showTyping(true); }
+    intimidade++; cfg.intimidade=intimidade; cfg.last=Date.now();
+    if (nivel()>=3){ cfg.quentes=(cfg.quentes||0)+1; await verificaFetiche(); }
+    await avancaFetiche(); await salvaCfg(); atualizaMeter();
+  }catch(e){ $("err").textContent="erro ao gerar: "+e.message; $("status").textContent="online"; }
+  finally{ showTyping(false); }
 }
 
-$("send").onclick=send;
-$("inp").addEventListener("keydown", e=>{ if(e.key==="Enter") send(); });
-$("e1").onclick=()=>{ $("inp").value += "😏"; $("inp").focus(); };
-$("e2").onclick=()=>{ $("inp").value += "😈"; $("inp").focus(); };
+async function iniciar(){
+  await carregaCfg(); intimidade=cfg.intimidade||0; memoria=cfg.memoria||"";
+  const av=localStorage.getItem("zap_telminha_foto");
+  if(av){ $("avatar").style.backgroundImage=`url(${av})`; $("avatar").textContent=""; $("take").hidden=false; }
+  const lista=await carregaMsgs(200);
+  if(lista.length){ $("msgs").innerHTML=""; lista.forEach(m=>addBubble(m.texto,m.papel==="ele",m.hora||"",false,m.foto,m.id)); }
+  tickClock(); atualizaMeter(); scrollFim();
+}
 
-$("clock").onclick=()=>{ const t = prompt("Hora da cena (HH:MM):", horaCena()); if(t && /^\d{1,2}:\d{2}$/.test(t)) setHora(t); };
-$("hora").onclick=()=>{ const t = prompt("Hora da cena (HH:MM):", horaCena()); if(t && /^\d{1,2}:\d{2}$/.test(t)) setHora(t); };
-$("mem").onclick=()=>{ const m = prompt("Memória (pode editar ou apagar):", memoria); if(m!==null){ memoria=m; save(); } };
-$("meter").onclick=()=>{
-  const c = prompt("Ajustar contador (intimidade):", String(intimidade));
-  if(c!==null && !isNaN(c)){ intimidade=parseInt(c,10); save(); }
+function mudarHora(){
+  const t=prompt("Hora (HH:MM):",horaCena()); if(!t) return;
+  const m=t.match(/^(\d{1,2}):(\d{2})$/);
+  setHora(m?String(parseInt(m[1])).padStart(2,"0")+":"+m[2]:t);
+  if(cfg.eng==="1"&&cfg.ativo==="0"){ cfg.ativo="1"; cfg.espera=0; }
+  salvaCfg(); atualizaMeter();
+}
+function memTemp(){ setHora(time()); }
+
+$("send").onclick=enviar;
+$("inp").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); enviar(); } });
+$("e1").onclick=()=>{ $("inp").value="😏 "; $("inp").focus(); };
+$("e2").onclick=()=>{ $("inp").value="😈 "; $("inp").focus(); };
+$("hora").onclick=mudarHora;
+$("mem").onclick=memTemp;
+$("clear").onclick=async()=>{
+  if(!confirm("limpar conversa e reiniciar nível?")) return;
+  await sb.from("conversa").delete().neq("id",0);
+  cfg={}; intimidade=0; memoria=""; feticheAtual=null; await salvaCfg();
+  $("msgs").innerHTML='<div class="divider">HOJE</div>'; atualizaMeter();
 };
-$("meter").ondblclick=()=>{ if(confirm("Concluir fetiche agora?")){ concluirFetiche(); atualizaMeter(); sync(); } };
-
-setInterval(tickClock, 1000);
-
-// avatar / ajuste
-let img="", natW=0, natH=0, tx=0, ty=0, sc=1, dragging=false, sx=0, sy=0, stx=0, sty=0;
 $("avatarwrap").onclick=()=>$("file").click();
-$("file").onchange=e=>{
-  const f=e.target.files[0]; if(!f) return;
-  const rd=new FileReader();
-  rd.onload=()=>{
-    img=rd.result; natW=0; natH=0; tx=0; ty=0; sc=1; $("zoom").value=1;
-    const p=$("preview"); p.src=img;
-    p.onload=()=>{ natW=p.naturalWidth; natH=p.naturalHeight; $("avatar").textContent=""; $("adj").hidden=false; clamp(); };
-  };
-  rd.readAsDataURL(f);
-};
-function clamp(){
-  if(!natW) return;
-  const f=$("frame").offsetWidth, base=Math.max(f/natW, f/natH)*sc;
-  const w=natW*base, h=natH*base;
-  const mx=Math.max(0,(w-f)/2), my=Math.max(0,(h-f)/2);
-  tx=Math.min(mx,Math.max(-mx,tx)); ty=Math.min(my,Math.max(-my,ty));
-  $("preview").style.transform=`translate(${tx}px,${ty}px) scale(${base})`;
-}
-$("frame").addEventListener("pointerdown",e=>{ dragging=true; sx=e.clientX; sy=e.clientY; stx=tx; sty=ty; $("frame").setPointerCapture(e.pointerId); });
-$("frame").addEventListener("pointermove",e=>{ if(!dragging) return; tx=stx+(e.clientX-sx); ty=sty+(e.clientY-sy); clamp(); });
-$("frame").addEventListener("pointerup",()=>dragging=false);
-$("frame").addEventListener("wheel",e=>{ e.preventDefault(); sc=Math.min(4,Math.max(1,sc+(e.deltaY<0?0.1:-0.1))); $("zoom").value=sc; clamp(); });
-$("zoom").oninput=e=>{ sc=parseFloat(e.target.value); clamp(); };
-$("cancel").onclick=()=>{ $("adj").hidden=true; if(!localStorage.getItem("zap_telminha_foto")) $("avatar").textContent="T"; };
-$("use").onclick=()=>{
-  if(!natW) return;
-  const c=document.createElement("canvas"); c.width=320; c.height=320;
-  const x=c.getContext("2d"), f=$("frame").offsetWidth, k=320/f, base=Math.max(f/natW, f/natH)*sc;
-  x.fillStyle="#111"; x.fillRect(0,0,320,320);
-  const w=natW*base, h=natH*base;
-  x.drawImage($("preview"), 160 - w*k/2 + tx*k, 160 - h*k/2 + ty*k, w*k, h*k);
-  const url=c.toDataURL("image/jpeg",0.9);
-  $("avatar").style.backgroundImage=`url(${url})`; $("avatar").textContent="";
-  localStorage.setItem("zap_telminha_foto", url); $("take").hidden=false; $("adj").hidden=true;
-};
-$("take").onclick=()=>{ localStorage.removeItem("zap_telminha_foto"); $("avatar").style.backgroundImage=""; $("avatar").textContent="T"; $("take").hidden=true; };
-$("clear").onclick=()=>{ localStorage.clear(); location.reload(); };
+let fotoPend=null;
+$("file").onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ fotoPend=rd.result; $("preview").src=fotoPend; $("adj").hidden=false; $("zoom").value=1; $("preview").style.transform="scale(1)"; }; rd.readAsDataURL(f); };
+$("zoom").oninput=e=>{ $("preview").style.transform="scale("+e.target.value+")"; };
+$("cancel").onclick=()=>{ $("adj").hidden=true; $("file").value=""; };
+$("use").onclick=()=>{ localStorage.setItem("zap_telminha_foto",fotoPend); $("avatar").style.backgroundImage=`url(${fotoPend})`; $("avatar").textContent=""; $("take").hidden=false; $("adj").hidden=true; $("file").value=""; };
+$("take").onclick=()=>$("file").click();
+
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState!=="visible") return;
+  const lista=await carregaMsgs(200); $("msgs").innerHTML="";
+  lista.forEach(m=>addBubble(m.texto,m.papel==="ele",m.hora||"",false,m.foto,m.id)); scrollFim(); atualizaMeter();
+});
+
+iniciar();
+document.documentElement.style.setProperty('--vh',(window.innerHeight*0.01)+'px');
+window.addEventListener('resize',()=>document.documentElement.style.setProperty('--vh',(window.innerHeight*0.01)+'px'));
 </script>
 </body>
 </html>

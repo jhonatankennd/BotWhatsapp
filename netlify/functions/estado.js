@@ -2,9 +2,7 @@ exports.handler = async (event) => {
   try {
     const { Blobs } = await import("@netlify/blobs");
     const store = new Blobs("telminha", {
-      siteID: process.env.SITE_ID,
-      token: process.env.NETLIFY_BLOBS_TOKEN || process.env.NETLIFY_API_TOKEN,
-      region: "us-east-1"
+      token: process.env.NETLIFY_API_TOKEN
     });
 
     if (event.httpMethod === "GET") {

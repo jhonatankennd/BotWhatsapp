@@ -214,6 +214,9 @@ async function puxar(){
     const dados = await r.json();
     const ks = Object.keys(dados || {});
     if (!ks.length) return false;
+    const localN = (JSON.parse(localStorage.getItem("zap_telminha")||"[]")).length;
+    const servN = (JSON.parse(dados["zap_telminha"]||"[]")).length;
+    if (localN > servN) return false;
     ks.forEach(k => localStorage.setItem(k, dados[k]));
     return true;
   } catch(e) { return false; }

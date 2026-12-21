@@ -1,10 +1,19 @@
 exports.handler = async (event) => {
   try {
     const { Blobs } = await import("@netlify/blobs");
-    const metodos = Object.getOwnPropertyNames(Blobs.prototype || {});
-    const estaticos = Object.getOwnPropertyNames(Blobs);
-    return { statusCode: 200, body: "PROTO: " + metodos.join(", ") + " | ESTATICOS: " + estaticos.join(", ") };
+    const store = new Blobs("telminha");
+
+    if (event.httpMethod === "GET") {
+      const v = await store.get("conv_telminha", { type: "json" });
+      return { statusCode: 200, body: JSON.stringify(v || {}) };
+    }
+    if (event.httpMethod === "POST") {
+      const dados = JSON.parse(event.body);
+      await store.setJSON("conv_telminha", dados);
+      return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+    }
   } catch (e) {
     return { statusCode: 500, body: "ERRO: " + e.message };
   }
+  return { statusCode: 405, body: "metodo" };
 };

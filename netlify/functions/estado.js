@@ -1,7 +1,6 @@
-const { getStore } = require("@netlify/blobs");
-
 exports.handler = async (event) => {
   try {
+    const { getStore } = await import("@netlify/blobs");
     const store = getStore("telminha");
     if (event.httpMethod === "GET") {
       const v = await store.get("conv_telminha", { type: "json" });

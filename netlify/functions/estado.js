@@ -1,10 +1,8 @@
+const { getStore } = require("@netlify/blobs");
+
 exports.handler = async (event) => {
   try {
-    const { Blobs } = await import("@netlify/blobs");
-    const store = new Blobs("telminha", {
-      token: process.env.NETLIFY_API_TOKEN
-    });
-
+    const store = getStore("telminha");
     if (event.httpMethod === "GET") {
       const v = await store.get("conv_telminha", { type: "json" });
       return { statusCode: 200, body: JSON.stringify(v || {}) };

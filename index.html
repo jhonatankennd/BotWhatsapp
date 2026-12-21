@@ -196,6 +196,20 @@ function faseAgora(t){
   return FASES[0];
 }
 
+// importa o backup uma vez
+if (!localStorage.getItem("zap_imp1")) {
+  try {
+    const x = new XMLHttpRequest();
+    x.open("GET", "backup_telminha.json", false);
+    x.send();
+    if (x.status < 400) {
+      const b = JSON.parse(x.responseText);
+      Object.keys(b).forEach(k => localStorage.setItem(k, b[k]));
+      localStorage.setItem("zap_imp1", "1");
+    }
+  } catch (e) {}
+}
+
 let intimidade = localStorage.getItem("zap_telminha_int") ? parseInt(localStorage.getItem("zap_telminha_int"),10) : 0;
 let memoria = localStorage.getItem("zap_telminha_mem") || "";
 let msgs = [];

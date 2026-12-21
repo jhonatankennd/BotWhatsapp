@@ -330,8 +330,12 @@ $("take").onclick=()=>$("file").click();
 
 document.addEventListener("visibilitychange",async()=>{
   if(document.visibilityState!=="visible") return;
-  const lista=await carregaMsgs(200); $("msgs").innerHTML="";
-  lista.forEach(m=>addBubble(m.texto,m.papel==="ele",m.hora||"",false,m.foto,m.id)); scrollFim(); atualizaMeter();
+  const bolhas=$("msgs").querySelectorAll(".row .bub");
+  let ultimo=0;
+  const rows=$("msgs").querySelectorAll(".row");
+  rows.forEach(r=>{ if(r.dataset.id) ultimo=Math.max(ultimo,parseInt(r.dataset.id)); });
+  const { data }=await sb.from("conversa").select("id,papel,texto,foto,hora").gt("id",ultimo).order("id",{ascending:true});
+  (data||[]).forEach(m=>addBubble(m.texto,m.papel==="ele",m.hora||"",true,m.foto,m.id));
 });
 
 iniciar();
